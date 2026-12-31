@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tô Màu 31 Lá Cờ Thế Giới</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap');
+    body {
+      font-family: 'Nunito', -apple-system, BlinkMacSystemFont, sans-serif;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.92); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    svg path, svg rect, svg circle, svg polygon {
+      transition: fill 0.2s ease;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-sky-100 via-indigo-50 to-amber-50 min-h-screen text-slate-800">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useCallback, useEffect } = React;
+
+    // Bảng màu chuẩn để tô tất cả 31 lá cờ
+    const PALETTE = [
+      { id: "red", name: "Đỏ", hex: "#E11D48" },
+      { id: "blue", name: "Xanh dương", hex: "#1D4ED8" },
+      { id: "lightblue", name: "Xanh da trời", hex: "#38BDF8" },
+      { id: "yellow", name: "Vàng", hex: "#FACC15" },
+      { id: "green", name: "Xanh lá", hex: "#16A34A" },
+      { id: "white", name: "Trắng", hex: "#FFFFFF" },
+      { id: "black", name: "Đen", hex: "#1E293B" },
+      { id: "orange", name: "Cam", hex: "#F97316" },
+      { id: "maroon", name: "Đỏ đô", hex: "#881337" }
+    ];
+
+    // Dữ liệu 31 quốc gia (Top 30 giàu mạnh nhất + Việt Nam ở đầu tiên)
+    // Các dạng bố cục SVG: h3 (3 sọc ngang), v3 (3 sọc dọc), h2 (2 sọc ngang), star (nền + sao), circle (nền + tròn), cross (chữ thập), nordic (chữ thập Bắc Âu), canton (góc trái + sọc), v2 (2 sọc dọc), tri (tam giác trái)
+    const FLAGS = [
+      { id: "vn", name: "Việt Nam", code: "🇻🇳", type: "star", bg: "#E11D48", symbol: "#FACC15", hint: "Nền đỏ, ngôi sao vàng ở giữa" },
+      { id: "us", name: "Hoa Kỳ (Mỹ)", code: "🇺🇸", type: "canton_stripes", canton: "#1D4ED8", s1: "#E11D48", s2: "#FFFFFF", hint: "Góc xanh dương, sọc đỏ và trắng" },
+      { id: "cn", name: "Trung Quốc", code: "🇨🇳", type: "star_corner", bg: "#E11D48", symbol: "#FACC15", hint: "Nền đỏ, sao vàng góc trái" },
+      { id: "de", name: "Đức", code: "🇩🇪", type: "h3", c1: "#1E293B", c2: "#E11D48", c3: "#FACC15", hint: "Đen - Đỏ - Vàng" },
+      { id: "jp", name: "Nhật Bản", code: "🇯🇵", type: "circle", bg: "#FFFFFF", symbol: "#E11D48", hint: "Nền trắng, hình tròn đỏ" },
+      { id: "in", name: "Ấn Độ", code: "🇮🇳", type: "h3_dot", c1: "#F97316", c2: "#FFFFFF", c3: "#16A34A", dot: "#1D4ED8", hint: "Cam - Trắng (chấm xanh) - Xanh lá" },
+      { id: "gb", name: "Anh (UK)", code: "🇬🇧", type: "cross", bg: "#1D4ED8", c1: "#FFFFFF", c2: "#E11D48", hint: "Nền xanh dương, chữ thập trắng đỏ" },
+      { id: "fr", name: "Pháp", code: "🇫🇷", type: "v3", c1: "#1D4ED8", c2: "#FFFFFF", c3: "#E11D48", hint: "Xanh dương - Trắng - Đỏ" },
+      { id: "it", name: "Ý (Italy)", code: "🇮🇹", type: "v3", c1: "#16A34A", c2: "#FFFFFF", c3: "#E11D48", hint: "Xanh lá - Trắng - Đỏ" },
+      { id: "br", name: "Brazil", code: "🇧🇷", type: "diamond", bg: "#16A34A", dia: "#FACC15", dot: "#1D4ED8", hint: "Nền xanh lá, thoi vàng, tròn xanh" },
+      { id: "ca", name: "Canada", code: "🇨🇦", type: "v3_dot", c1: "#E11D48", c2: "#FFFFFF", c3: "#E11D48", dot: "#E11D48", hint: "Đỏ - Trắng (biểu tượng đỏ) - Đỏ" },
+      { id: "ru", name: "Nga", code: "🇷🇺", type: "h3", c1: "#FFFFFF", c2: "#1D4ED8", c3: "#E11D48", hint: "Trắng - Xanh dương - Đỏ" },
+      { id: "mx", name: "Mexico", code: "🇲🇽", type: "v3_dot", c1: "#16A34A", c2: "#FFFFFF", c3: "#E11D48", dot: "#F97316", hint: "Xanh lá - Trắng - Đỏ" },
+      { id: "kr", name: "Hàn Quốc", code: "KR", type: "circle", bg: "#FFFFFF", symbol: "#E11D48", hint: "Nền trắng, hình tròn đỏ xanh ở giữa" },
+      { id: "au", name: "Úc (Australia)", code: "🇦🇺", type: "canton_star", bg: "#1D4ED8", c1: "#E11D48", symbol: "#FFFFFF", hint: "Nền xanh dương, góc đỏ trắng, sao trắng" },
+      { id: "es", name: "Tây Ban Nha", code: "🇪🇸", type: "h3", c1: "#E11D48", c2: "#FACC15", c3: "#E11D48", hint: "Đỏ - Vàng - Đỏ" },
+      { id: "id", name: "Indonesia", code: "🇮🇩", type: "h2", c1: "#E11D48", c2: "#FFFFFF", hint: "Đỏ ở trên, Trắng ở dưới" },
+      { id: "tr", name: "Thổ Nhĩ Kỳ", code: "🇹🇷", type: "star", bg: "#E11D48", symbol: "#FFFFFF", hint: "Nền đỏ, trăng và sao trắng" },
+      { id: "nl", name: "Hà Lan", code: "🇳🇱", type: "h3", c1: "#E11D48", c2: "#FFFFFF", c3: "#1D4ED8", hint: "Đỏ - Trắng - Xanh dương" },
+      { id: "sa", name: "Ả Rập Xê Út", code: "🇸🇦", type: "star", bg: "#16A34A", symbol: "#FFFFFF", hint: "Nền xanh lá, họa tiết trắng" },
+      { id: "ch", name: "Thụy Sĩ", code: "🇨🇭", type: "plus", bg: "#E11D48", symbol: "#FFFFFF", hint: "Nền đỏ, dấu cộng trắng" },
+      { id: "pl", name: "Ba Lan", code: "🇵🇱", type: "h2", c1: "#FFFFFF", c2: "#E11D48", hint: "Trắng ở trên, Đỏ ở dưới" },
+      { id: "se", name: "Thụy Điển", code: "🇸🇪", type: "nordic", bg: "#1D4ED8", symbol: "#FACC15", hint: "Nền xanh dương, chữ thập vàng" },
+      { id: "be", name: "Bỉ", code: "🇧🇪", type: "v3", c1: "#1E293B", c2: "#FACC15", c3: "#E11D48", hint: "Đen - Vàng - Đỏ" },
+      { id: "ar", name: "Argentina", code: "🇦🇷", type: "h3_dot", c1: "#38BDF8", c2: "#FFFFFF", c3: "#38BDF8", dot: "#FACC15", hint: "Xanh da trời - Trắng (mặt trời vàng) - Xanh" },
+      { id: "ie", name: "Ireland", code: "🇮🇪", type: "v3", c1: "#16A34A", c2: "#FFFFFF", c3: "#F97316", hint: "Xanh lá - Trắng - Cam" },
+      { id: "no", name: "Na Uy", code: "🇳🇴", type: "nordic", bg: "#E11D48", symbol: "#1D4ED8", hint: "Nền đỏ, chữ thập xanh dương" },
+      { id: "at", name: "Áo (Austria)", code: "🇦🇹", type: "h3", c1: "#E11D48", c2: "#FFFFFF", c3: "#E11D48", hint: "Đỏ - Trắng - Đỏ" },
+      { id: "il", name: "Israel", code: "🇮🇱", type: "h3_dot", c1: "#1D4ED8", c2: "#FFFFFF", c3: "#1D4ED8", dot: "#1D4ED8", hint: "Xanh dương - Trắng (sao xanh) - Xanh dương" },
+      { id: "sg", name: "Singapore", code: "🇸🇬", type: "h2", c1: "#E11D48", c2: "#FFFFFF", hint: "Đỏ ở trên, Trắng ở dưới" },
+      { id: "ae", name: "UAE", code: "🇦🇪", type: "tri_v", left: "#E11D48", c1: "#16A34A", c2: "#FFFFFF", c3: "#1E293B", hint: "Cột đỏ trái, Xanh lá - Trắng - Đen" }
+    ];
+
+    // Trả về các vùng có thể tô của từng lá cờ
+    function renderFlagSVG(flag, fills, onPartClick, isThumbnail = false) {
+      const getFill = (partKey, correctHex) => {
+        if (isThumbnail) return correctHex;
+        return fills[partKey] || "#F1F5F9";
+      };
+
+      const strokeColor = isThumbnail ? "#CBD5E1" : "#334155";
+      const strokeW = isThumbnail ? "1" : "2.5";
+
+      const clickHandler = (partKey) => (e) => {
+        e.stopPropagation();
+        if (!isThumbnail && onPartClick) onPartClick(partKey);
+      };
+
+      const starPath = "M 150 60 L 161 93 L 196 93 L 168 114 L 179 147 L 150 126 L 121 147 L 132 114 L 104 93 L 139 93 Z";
+      const smallStarPath = "M 75 35 L 82 55 L 103 55 L 86 68 L 93 88 L 75 75 L 57 88 L 64 68 L 47 55 L 68 55 Z";
+
+      switch (flag.type) {
+        case "h3":
+          return (
+            <svg viewBox="0 0 300 200" className="w-full h-full rounded-xl shadow-inner border-2 border-slate-300 bg-white">
+              <rect x="0" y="0" width="300" height="66.7" fill={getFill("p1", flag.c1)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p1")} />
+              <rect x="0" y="66.7" width="300" height="66.7" fill={getFill("p2", flag.c2)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p2")} />
+              <rect x="0" y="133.4" width="300" height="66.6" fill={getFill("p3", flag.c3)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p3")} />
+            </svg>
+          );
+        case "h3_dot":
+          return (
+            <svg viewBox="0 0 300 200" className="w-full h-full rounded-xl shadow-inner border-2 border-slate-300 bg-white">
+              <rect x="0" y="0" width="300" height="66.7" fill={getFill("p1", flag.c1)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p1")} />
+              <rect x="0" y="66.7" width="300" height="66.7" fill={getFill("p2", flag.c2)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p2")} />
+              <rect x="0" y="133.4" width="300" height="66.6" fill={getFill("p3", flag.c3)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p3")} />
+              <circle cx="150" cy="100" r="24" fill={getFill("p4", flag.dot)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p4")} />
+            </svg>
+          );
+        case "v3":
+          return (
+            <svg viewBox="0 0 300 200" className="w-full h-full rounded-xl shadow-inner border-2 border-slate-300 bg-white">
+              <rect x="0" y="0" width="100" height="200" fill={getFill("p1", flag.c1)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p1")} />
+              <rect x="100" y="0" width="100" height="200" fill={getFill("p2", flag.c2)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p2")} />
+              <rect x="200" y="0" width="100" height="200" fill={getFill("p3", flag.c3)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p3")} />
+            </svg>
+          );
+        case "v3_dot":
+          return (
+            <svg viewBox="0 0 300 200" className="w-full h-full rounded-xl shadow-inner border-2 border-slate-300 bg-white">
+              <rect x="0" y="0" width="100" height="200" fill={getFill("p1", flag.c1)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p1")} />
+              <rect x="100" y="0" width="100" height="200" fill={getFill("p2", flag.c2)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p2")} />
+              <rect x="200" y="0" width="100" height="200" fill={getFill("p3", flag.c3)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p3")} />
+              <circle cx="150" cy="100" r="28" fill={getFill("p4", flag.dot)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p4")} />
+            </svg>
+          );
+        case "h2":
+          return (
+            <svg viewBox="0 0 300 200" className="w-full h-full rounded-xl shadow-inner border-2 border-slate-300 bg-white">
+              <rect x="0" y="0" width="300" height="100" fill={getFill("p1", flag.c1)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p1")} />
+              <rect x="0" y="100" width="300" height="100" fill={getFill("p2", flag.c2)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p2")} />
+            </svg>
+          );
+        case "star":
+          return (
+            <svg viewBox="0 0 300 200" className="w-full h-full rounded-xl shadow-inner border-2 border-slate-300 bg-white">
+              <rect x="0" y="0" width="300" height="200" fill={getFill("p1", flag.bg)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p1")} />
+              <path d={starPath} fill={getFill("p2", flag.symbol)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p2")} />
+            </svg>
+          );
+        case "star_corner":
+          return (
+            <svg viewBox="0 0 300 200" className="w-full h-full rounded-xl shadow-inner border-2 border-slate-300 bg-white">
+              <rect x="0" y="0" width="300" height="200" fill={getFill("p1", flag.bg)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p1")} />
+              <path d={smallStarPath} fill={getFill("p2", flag.symbol)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p2")} />
+            </svg>
+          );
+        case "circle":
+          return (
+            <svg viewBox="0 0 300 200" className="w-full h-full rounded-xl shadow-inner border-2 border-slate-300 bg-white">
+              <rect x="0" y="0" width="300" height="200" fill={getFill("p1", flag.bg)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p1")} />
+              <circle cx="150" cy="100" r="52" fill={getFill("p2", flag.symbol)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p2")} />
+            </svg>
+          );
+        case "plus":
+          return (
+            <svg viewBox="0 0 300 200" className="w-full h-full rounded-xl shadow-inner border-2 border-slate-300 bg-white">
+              <rect x="0" y="0" width="300" height="200" fill={getFill("p1", flag.bg)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p1")} />
+              <path d="M 125 40 H 175 V 75 H 210 V 125 H 175 V 160 H 125 V 125 H 90 V 75 H 125 Z" fill={getFill("p2", flag.symbol)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p2")} />
+            </svg>
+          );
+        case "nordic":
+          return (
+            <svg viewBox="0 0 300 200" className="w-full h-full rounded-xl shadow-inner border-2 border-slate-300 bg-white">
+              <rect x="0" y="0" width="300" height="200" fill={getFill("p1", flag.bg)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p1")} />
+              <path d="M 90 0 H 130 V 80 H 300 V 120 H 130 V 200 H 90 V 120 H 0 V 80 H 90 Z" fill={getFill("p2", flag.symbol)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p2")} />
+            </svg>
+          );
+        case "diamond":
+          return (
+            <svg viewBox="0 0 300 200" className="w-full h-full rounded-xl shadow-inner border-2 border-slate-300 bg-white">
+              <rect x="0" y="0" width="300" height="200" fill={getFill("p1", flag.bg)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p1")} />
+              <polygon points="150,25 275,100 150,175 25,100" fill={getFill("p2", flag.dia)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p2")} />
+              <circle cx="150" cy="100" r="38" fill={getFill("p3", flag.dot)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p3")} />
+            </svg>
+          );
+        case "tri_v":
+          return (
+            <svg viewBox="0 0 300 200" className="w-full h-full rounded-xl shadow-inner border-2 border-slate-300 bg-white">
+              <rect x="0" y="0" width="80" height="200" fill={getFill("p1", flag.left)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p1")} />
+              <rect x="80" y="0" width="220" height="66.7" fill={getFill("p2", flag.c1)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p2")} />
+              <rect x="80" y="66.7" width="220" height="66.7" fill={getFill("p3", flag.c2)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p3")} />
+              <rect x="80" y="133.4" width="220" height="66.6" fill={getFill("p4", flag.c3)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p4")} />
+            </svg>
+          );
+        case "cross":
+          return (
+            <svg viewBox="0 0 300 200" className="w-full h-full rounded-xl shadow-inner border-2 border-slate-300 bg-white">
+              <rect x="0" y="0" width="300" height="200" fill={getFill("p1", flag.bg)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p1")} />
+              <path d="M 120 0 H 180 V 70 H 300 V 130 H 180 V 200 H 120 V 130 H 0 V 70 H 120 Z" fill={getFill("p2", flag.c1)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p2")} />
+              <path d="M 135 0 H 165 V 85 H 300 V 115 H 165 V 200 H 135 V 115 H 0 V 85 H 135 Z" fill={getFill("p3", flag.c2)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p3")} />
+            </svg>
+          );
+        case "canton_stripes":
+          return (
+            <svg viewBox="0 0 300 200" className="w-full h-full rounded-xl shadow-inner border-2 border-slate-300 bg-white">
+              <rect x="0" y="0" width="300" height="40" fill={getFill("p1", flag.s1)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p1")} />
+              <rect x="0" y="40" width="300" height="40" fill={getFill("p2", flag.s2)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p2")} />
+              <rect x="0" y="80" width="300" height="40" fill={getFill("p1", flag.s1)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p1")} />
+              <rect x="0" y="120" width="300" height="40" fill={getFill("p2", flag.s2)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p2")} />
+              <rect x="0" y="160" width="300" height="40" fill={getFill("p1", flag.s1)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p1")} />
+              <rect x="0" y="0" width="130" height="100" fill={getFill("p3", flag.canton)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p3")} />
+            </svg>
+          );
+        default: // canton_star
+          return (
+            <svg viewBox="0 0 300 200" className="w-full h-full rounded-xl shadow-inner border-2 border-slate-300 bg-white">
+              <rect x="0" y="0" width="300" height="200" fill={getFill("p1", flag.bg)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p1")} />
+              <rect x="0" y="0" width="130" height="100" fill={getFill("p2", flag.c1)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p2")} />
+              <path d="M 215 80 L 222 100 L 243 100 L 226 113 L 233 133 L 215 120 L 197 133 L 204 113 L 187 100 L 208 100 Z" fill={getFill("p3", flag.symbol)} stroke={strokeColor} strokeWidth={strokeW} onClick={clickHandler("p3")} />
+            </svg>
+          );
+      }
+    }
+
+    function App() {
+      const [selectedFlag, setSelectedFlag] = useState(null);
+      const [selectedColor, setSelectedColor] = useState("#E11D48");
+      const [fills, setFills] = useState({});
+      const [completedFlags, setCompletedFlags] = useState({});
+      const [showHint, setShowHint] = useState(true);
+      const [soundEnabled, setSoundEnabled] = useState(true);
+
+      const speakText = useCallback((text) => {
+        if (!soundEnabled || !("speechSynthesis" in window)) return;
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = "vi-VN";
+        u.rate = 0.92;
+        window.speechSynthesis.speak(u);
+      }, [soundEnabled]);
+
+      const openFlag = (flag) => {
+        setSelectedFlag(flag);
+        setFills({});
+        speakText(`Tô màu cờ nước ${flag.name}`);
+      };
+
+      const handlePartClick = (partKey) => {
+        const nextFills = { ...fills, [partKey]: selectedColor };
+        setFills(nextFills);
+      };
+
+      const resetCurrent = () => {
+        setFills({});
+        speakText("Làm lại nhé!");
+      };
+
+      const markDone = () => {
+        if (!selectedFlag) return;
+        setCompletedFlags((prev) => ({ ...prev, [selectedFlag.id]: true }));
+        speakText(`Hoan hô! Bé đã tô xong cờ ${selectedFlag.name}!`);
+      };
+
+      const goNextFlag = () => {
+        const idx = FLAGS.findIndex((f) => f.id === selectedFlag.id);
+        const next = FLAGS[(idx + 1) % FLAGS.length];
+        openFlag(next);
+      };
+
+      // --- MÀN HÌNH DANH SÁCH 31 LÁ CỜ ---
+      if (!selectedFlag) {
+        const doneCount = Object.keys(completedFlags).length;
+        return (
+          <div className="min-h-screen p-4 md:p-8 max-w-6xl mx-auto">
+            <div className="bg-white/90 rounded-3xl p-5 md:p-8 shadow-xl border-4 border-sky-200 mb-6 flex flex-col md:flex-row items-center justify-between gap-4">
+              <div>
+                <h1 className="text-3xl md:text-4xl font-black text-sky-700">
+                  🎨 Tô Màu 31 Lá Cờ Thế Giới
+                </h1>
+                <p className="text-slate-600 font-bold text-lg mt-1">
+                  Việt Nam & Top 30 quốc gia giàu mạnh nhất • Đã hoàn thành: <span className="text-emerald-600">{doneCount}/31</span>
+                </p>
+              </div>
+              <button
+                onClick={() => setSoundEnabled(!soundEnabled)}
+                className={`px-5 py-3 rounded-2xl font-black shadow border-2 transition ${
+                  soundEnabled ? "bg-sky-500 text-white border-sky-600" : "bg-slate-200 text-slate-600 border-slate-300"
+                }`}
+              >
+                {soundEnabled ? "🔊 Âm thanh: BẬT" : "🔇 Âm thanh: TẮT"}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+              {FLAGS.map((flag, index) => {
+                const isDone = completedFlags[flag.id];
+                return (
+                  <button
+                    key={flag.id}
+                    onClick={() => openFlag(flag)}
+                    className={`bg-white rounded-2xl p-3 shadow-md hover:shadow-xl active:scale-95 transition border-2 text-center flex flex-col items-center ${
+                      isDone ? "border-emerald-400 bg-emerald-50/40" : flag.id === "vn" ? "border-amber-400 ring-2 ring-amber-200" : "border-slate-200"
+                    }`}
+                  >
+                    <div className="w-full aspect-[3/2] mb-2 pointer-events-none">
+                      {renderFlagSVG(flag, {}, null, true)}
+                    </div>
+                    <div className="font-black text-slate-800 text-base leading-tight">
+                      {index === 0 ? "⭐ " : `${index}. `}{flag.name}
+                    </div>
+                    {isDone && (
+                      <div className="text-xs font-extrabold text-emerald-600 mt-1">✅ Đã tô</div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      }
+
+      // --- MÀN HÌNH TÔ MÀU ---
+      return (
+        <div className="min-h-screen p-3 md:p-6 flex flex-col items-center max-w-5xl mx-auto">
+          {/* Thanh điều khiển trên */}
+          <div className="w-full flex flex-wrap items-center justify-between gap-2 mb-4">
+            <button
+              onClick={() => setSelectedFlag(null)}
+              className="bg-white px-5 py-2.5 rounded-2xl font-black text-slate-700 shadow border-2 border-slate-200 active:scale-95"
+            >
+              ⬅️ Chọn cờ khác
+            </button>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => speakText(`Cờ nước ${selectedFlag.name}. Gợi ý: ${selectedFlag.hint}`)}
+                className="bg-sky-500 text-white px-4 py-2.5 rounded-2xl font-black shadow active:scale-95"
+              >
+                🔊 Nghe tên
+              </button>
+              <button
+                onClick={() => setShowHint(!showHint)}
+                className={`px-4 py-2.5 rounded-2xl font-black shadow border-2 active:scale-95 ${
+                  showHint ? "bg-amber-400 text-amber-950 border-amber-500" : "bg-white text-slate-700 border-slate-200"
+                }`}
+              >
+                {showHint ? "🙈 Ẩn mẫu" : "👀 Xem mẫu"}
+              </button>
+            </div>
+          </div>
+
+          <div className="w-full bg-white rounded-3xl shadow-xl p-5 md:p-8 border-4 border-sky-200 animate-pop">
+            <div className="flex flex-col md:flex-row items-center justify-between gap-4 mb-5">
+              <div>
+                <h2 className="text-3xl md:text-4xl font-black text-sky-700">
+                  {selectedFlag.name}
+                </h2>
+                <p className="text-slate-500 font-bold text-base mt-1">
+                  💡 Gợi ý: {selectedFlag.hint}
+                </p>
+              </div>
+              {showHint && (
+                <div className="flex flex-col items-center bg-slate-50 p-2 rounded-2xl border-2 border-slate-200">
+                  <span className="text-xs font-extrabold text-slate-500 mb-1">CỜ MẪU</span>
+                  <div className="w-28 aspect-[3/2] pointer-events-none">
+                    {renderFlagSVG(selectedFlag, {}, null, true)}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Vùng tô màu lá cờ lớn */}
+            <div className="w-full max-w-2xl mx-auto aspect-[3/2] mb-6">
+              {renderFlagSVG(selectedFlag, fills, handlePartClick, false)}
+            </div>
+
+            {/* Bảng chọn màu */}
+            <div className="mb-6">
+              <div className="text-center font-extrabold text-slate-500 text-sm mb-3 uppercase tracking-wide">
+                Chọn màu bên dưới rồi chạm vào lá cờ để tô
+              </div>
+              <div className="flex flex-wrap justify-center gap-3">
+                {PALETTE.map((c) => {
+                  const isActive = selectedColor === c.hex;
+                  return (
+                    <button
+                      key={c.id}
+                      onClick={() => {
+                        setSelectedColor(c.hex);
+                        speakText(c.name);
+                      }}
+                      className={`w-14 h-14 md:w-16 md:h-16 rounded-2xl shadow-md border-4 transition active:scale-90 flex items-center justify-center ${
+                        isActive ? "scale-110 ring-4 ring-sky-300 border-slate-800" : "border-slate-300"
+                      }`}
+                      style={{ backgroundColor: c.hex }}
+                      title={c.name}
+                    >
+                      {isActive && (
+                        <span className={`text-xl font-black ${c.id === "white" || c.id === "yellow" ? "text-slate-800" : "text-white"}`}>
+                          ✓
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Nút hành động */}
+            <div className="flex flex-wrap justify-center gap-3">
+              <button
+                onClick={resetCurrent}
+                className="bg-slate-200 hover:bg-slate-300 text-slate-800 font-black text-lg px-6 py-3.5 rounded-2xl active:scale-95"
+              >
+                🔄 Tô lại
+              </button>
+              <button
+                onClick={markDone}
+                className="bg-emerald-500 hover:bg-emerald-600 text-white font-black text-lg px-8 py-3.5 rounded-2xl shadow-lg border-b-4 border-emerald-700 active:scale-95"
+              >
+                ✅ Hoàn thành
+              </button>
+              <button
+                onClick={goNextFlag}
+                className="bg-sky-500 hover:bg-sky-600 text-white font-black text-lg px-6 py-3.5 rounded-2xl shadow-lg border-b-4 border-sky-700 active:scale-95"
+              >
+                Cờ tiếp theo ➡️
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<App />);
+  </script>
+</body>
+</html>
